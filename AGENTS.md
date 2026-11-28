@@ -38,7 +38,7 @@ No station name, logo or domain may appear anywhere in the repository: no header
 | `includes/class-archive-links.php` | Enriches the Broadcast Archive payload with artist-page URLs and the local flag (`broadcast_archive_payload`). |
 | `includes/class-assets.php` | Enqueues the display stylesheet/script, inline accent variables and the term-field script. |
 | `includes/class-routes.php` | Rewrite rules, query vars, templates, legacy redirects and the deferred rewrite flush. |
-| `includes/class-seo.php` | Yoast/core titles, descriptions, canonicals, robots, breadcrumbs, JSON-LD and the month sitemap. |
+| `includes/class-seo.php` | Yoast/core titles, descriptions, canonicals, robots, breadcrumbs, JSON-LD and the extra sitemaps. |
 | `includes/class-shortcodes.php` | Registers the hub and artist-card shortcodes and enqueues assets early. |
 | `includes/class-term-fields.php` | Artist photo, biography, links and local flag on the taxonomy screens; admin columns. |
 | `includes/class-cli.php` | `wp wppl rebuild`, `status` and `recount`. |
@@ -92,7 +92,7 @@ The `playlist` post meta written by the ingest is the **only** source of truth. 
 - Yoast filters are used when Yoast is active (`wpseo_title`, `wpseo_metadesc`, `wpseo_canonical`, `wpseo_robots`, `wpseo_opengraph_*`, `wpseo_breadcrumb_links`, `wpseo_schema_graph`, `wpseo_sitemap_index_links`); a plain-WordPress fallback prints the head tags and JSON-LD. Always respect a custom Yoast title/description.
 - Structured data: `MusicPlaylist` on playlists, `MusicGroup` + `ItemList` on artists, `ItemList` on months. Do not emit a second WebPage or BreadcrumbList node.
 - Search result pages and `?q=` are `noindex` and canonicalise to the artist index. Artist and month pages are indexable; do not add a thin-content noindex without data to support it.
-- Month, letter and index URLs are added to a small month sitemap linked from Yoast's sitemap index.
+- The artist index is a virtual route, so Yoast cannot put it in the page sitemap: it has its own `/<index-base>-sitemap.xml` (default `/artiesten-sitemap.xml`), linked from Yoast's sitemap index. The month sitemap lists the months, the hub and the letter pages. The sitemap index filter adds each link once.
 
 ## Security rules (non-negotiable)
 

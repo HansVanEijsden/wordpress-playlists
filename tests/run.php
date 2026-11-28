@@ -540,6 +540,54 @@ test(
 	}
 );
 
+echo "SEO\n";
+
+test(
+	'the artist index sitemap lists the hub once, with a trailing slash',
+	static function (): void {
+		$url = WordPressPlaylists\Context::artists_index_url();
+
+		assert_same( '/artiesten/', $url );
+		assert_same( '/artiesten-sitemap.xml', WordPressPlaylists\SEO::artists_sitemap_url() );
+
+		$xml = WordPressPlaylists\SEO::sitemap_xml( array( $url, $url, '' ) );
+
+		assert_same( 1, substr_count( $xml, '<url>' ), 'one <url> element' );
+		assert_contains( '<loc>/artiesten/</loc>', $xml );
+
+		$parsed = simplexml_load_string( $xml );
+
+		assert_true( false !== $parsed, 'expected valid sitemap XML' );
+		assert_same( '/artiesten/', (string) $parsed->url->loc );
+	}
+);
+
+test(
+	'the sitemap index gains the artist sitemap exactly once',
+	static function (): void {
+		$seo = ( new ReflectionClass( 'WordPressPlaylists\\SEO' ) )->newInstanceWithoutConstructor();
+
+		$links = $seo->filter_sitemap_index( array() );
+
+		$locs = array_column( $links, 'loc' );
+
+		assert_same( 1, count( array_keys( $locs, '/artiesten-sitemap.xml', true ) ), 'one artist sitemap entry' );
+
+		$again = $seo->filter_sitemap_index( $links );
+
+		assert_same( count( $links ), count( $again ), 'a second call must not add the entry again' );
+
+		$foreign = $seo->filter_sitemap_index( array( array( 'loc' => '/post-sitemap.xml' ) ) );
+
+		assert_same( 2, count( $foreign ), 'existing index entries are kept' );
+		assert_same( '/post-sitemap.xml', $foreign[0]['loc'] );
+
+		$trailing = $seo->filter_sitemap_index( array( array( 'loc' => '/artiesten-sitemap.xml/' ) ) );
+
+		assert_same( 1, count( $trailing ), 'a trailing slash still counts as the same sitemap' );
+	}
+);
+
 echo "\n" . $GLOBALS['tests_run'] . ' tests, ' . $GLOBALS['tests_failed'] . " failed.\n";
 
 exit( $GLOBALS['tests_failed'] > 0 ? 1 : 0 );

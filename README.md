@@ -31,7 +31,7 @@ A metadata hub posts every played track to the plugin's REST API endpoint. The p
 - **Artist index** — search on artist names and track titles, an A–Z overview and a page per letter.
 - **Back to listening** — when Broadcast Archive is active, a playlist offers the matching broadcast(s) through its shared player.
 - **Embeddable card** — `[wordpress_playlists_artist name="…"]` for editorial articles.
-- **SEO** — titles, meta descriptions, canonicals, robots, `MusicPlaylist`/`MusicGroup` JSON-LD, Yoast breadcrumbs and a month sitemap; permanent redirects for the old archive and pagination URLs. Works with or without Yoast.
+- **SEO** — titles, meta descriptions, canonicals, robots, `MusicPlaylist`/`MusicGroup` JSON-LD, Yoast breadcrumbs, a month sitemap and a sitemap for the artist index; permanent redirects for the old archive and pagination URLs. Works with or without Yoast.
 
 ## Requirements
 

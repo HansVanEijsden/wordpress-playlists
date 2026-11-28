@@ -19,6 +19,18 @@ define( 'WORDPRESS_PLAYLISTS_OPTION', 'wordpress_playlists_settings' );
 date_default_timezone_set( 'Europe/Amsterdam' );
 define( 'WORDPRESS_PLAYLISTS_BASENAME', 'wordpress-playlists.php' );
 
+if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+	define( 'MINUTE_IN_SECONDS', 60 );
+}
+
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
+	define( 'HOUR_IN_SECONDS', 60 * MINUTE_IN_SECONDS );
+}
+
+if ( ! defined( 'DAY_IN_SECONDS' ) ) {
+	define( 'DAY_IN_SECONDS', 24 * HOUR_IN_SECONDS );
+}
+
 require_once __DIR__ . '/translate.php';
 
 function preview_translate( string $text ): string {
@@ -228,6 +240,18 @@ function get_option( $name, $default = false ) {
 	return $default;
 }
 
+function get_transient( $name ) {
+	return false;
+}
+
+function set_transient( $name, $value, $ttl = 0 ) {
+	return true;
+}
+
+function delete_transient( $name ) {
+	return true;
+}
+
 function get_post_status( $post_id ) {
 	return false;
 }
@@ -283,6 +307,10 @@ final class Preview_WPDB {
 	public $term_taxonomy = 'wp_term_taxonomy';
 
 	public function get_col( $query ) {
+		return array();
+	}
+
+	public function get_results( $query ) {
 		return array();
 	}
 

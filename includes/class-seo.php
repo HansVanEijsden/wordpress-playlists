@@ -823,7 +823,25 @@ final class SEO {
 	}
 
 	/**
-	 * Add the month and artist index sitemap to Yoast's index.
+	 * URL of the month sitemap.
+	 */
+	public static function months_sitemap_url(): string {
+		return home_url( '/wppl-maanden-sitemap.xml' );
+	}
+
+	/**
+	 * URL of the artist index sitemap.
+	 *
+	 * The index is a virtual route, not a page, so Yoast cannot place it in the
+	 * page sitemap. The sitemap filename follows the configured index base, so
+	 * the default is /artiesten-sitemap.xml.
+	 */
+	public static function artists_sitemap_url(): string {
+		return home_url( '/' . Context::artists_index_base() . '-sitemap.xml' );
+	}
+
+	/**
+	 * Add the month and artist index sitemaps to Yoast's index.
 	 *
 	 * @param array $links Sitemap index links.
 	 * @return array
@@ -831,12 +849,42 @@ final class SEO {
 	public function filter_sitemap_index( $links ): array {
 		$links = is_array( $links ) ? $links : array();
 
-		if ( empty( Context::months() ) ) {
+		$links = self::add_sitemap_link( $links, self::artists_sitemap_url() );
+
+		if ( ! empty( Context::months() ) ) {
+			$links = self::add_sitemap_link( $links, self::months_sitemap_url() );
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Add one sitemap to the index, unless it is already listed.
+	 *
+	 * Yoast, another SEO plugin or a second call could already have added the
+	 * same sitemap; an index with duplicate entries is invalid.
+	 *
+	 * @param array  $links Sitemap index links.
+	 * @param string $loc   Sitemap URL.
+	 * @return array
+	 */
+	private static function add_sitemap_link( array $links, string $loc ): array {
+		if ( '' === $loc ) {
 			return $links;
 		}
 
+		$needle = rtrim( $loc, '/' );
+
+		foreach ( $links as $link ) {
+			$existing = is_array( $link ) ? (string) ( $link['loc'] ?? '' ) : '';
+
+			if ( '' !== $existing && rtrim( $existing, '/' ) === $needle ) {
+				return $links;
+			}
+		}
+
 		$links[] = array(
-			'loc'     => home_url( '/wppl-maanden-sitemap.xml' ),
+			'loc'     => $loc,
 			'lastmod' => gmdate( 'c' ),
 		);
 
@@ -859,18 +907,26 @@ final class SEO {
 	}
 
 	/**
-	 * Output the extra sitemap.
+	 * Output an extra sitemap.
+	 *
+	 * Both sitemap URLs match the server's *-sitemap*.xml rule, so they reach
+	 * WordPress even though no page or rewrite rule exists for them.
 	 */
 	public function sitemap(): void {
 		$request = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		$path    = (string) wp_parse_url( $request, PHP_URL_PATH );
 
-		if ( '/wppl-maanden-sitemap.xml' !== $path ) {
+		if ( '' === $path ) {
 			return;
 		}
 
-		status_header( 200 );
-		header( 'Content-Type: application/xml; charset=UTF-8' );
+		if ( $path === (string) wp_parse_url( self::artists_sitemap_url(), PHP_URL_PATH ) ) {
+			self::emit_sitemap( array( Context::artists_index_url() ) );
+		}
+
+		if ( $path !== (string) wp_parse_url( self::months_sitemap_url(), PHP_URL_PATH ) ) {
+			return;
+		}
 
 		$urls = array();
 
@@ -878,26 +934,56 @@ final class SEO {
 			$urls[] = (string) $month['url'];
 		}
 
-		$urls[] = Context::artists_index_url();
 		$urls[] = Context::hub_url();
 
 		foreach ( array_keys( Context::artist_letters() ) as $letter ) {
 			$urls[] = Context::artists_index_url( (string) $letter );
 		}
 
-		echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-		echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+		/*
+		 * The artist index has its own sitemap now, so it is not repeated here:
+		 * the same URL in two sitemaps of one index is pointless.
+		 */
+		self::emit_sitemap( $urls );
+	}
 
-		foreach ( array_unique( $urls ) as $url ) {
-			if ( '' === $url ) {
-				continue;
-			}
+	/**
+	 * Send one sitemap response and stop.
+	 *
+	 * @param array<int,string> $urls URLs.
+	 */
+	private static function emit_sitemap( array $urls ): void {
+		status_header( 200 );
+		header( 'Content-Type: application/xml; charset=UTF-8' );
 
-			echo "\t<url><loc>" . esc_url( $url ) . "</loc></url>\n";
+		echo self::sitemap_xml( $urls ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every URL is escaped in sitemap_xml().
+
+		exit;
+	}
+
+	/**
+	 * Build a sitemap document for a list of URLs.
+	 *
+	 * @param array<int,string> $urls URLs.
+	 */
+	public static function sitemap_xml( array $urls ): string {
+		$urls = array_unique(
+			array_filter(
+				array_map( 'strval', $urls ),
+				static function ( string $url ): bool {
+					return '' !== $url;
+				}
+			)
+		);
+
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+		$xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+
+		foreach ( $urls as $url ) {
+			$xml .= "\t<url><loc>" . esc_url( $url ) . "</loc></url>\n";
 		}
 
-		echo '</urlset>' . "\n";
-		exit;
+		return $xml . '</urlset>' . "\n";
 	}
 
 	/**
