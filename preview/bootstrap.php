@@ -150,19 +150,55 @@ function add_action( ...$args ) {
 	return true;
 }
 
-function add_filter( ...$args ) {
+function add_filter( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+	$GLOBALS['preview_filters'][ $hook ][ (int) $priority ][] = $callback;
+
 	return true;
 }
 
-function remove_filter( ...$args ) {
-	return true;
+function remove_filter( $hook, $callback, $priority = 10 ) {
+	$priority = (int) $priority;
+
+	foreach ( $GLOBALS['preview_filters'][ $hook ][ $priority ] ?? array() as $index => $registered ) {
+		if ( $registered === $callback ) {
+			unset( $GLOBALS['preview_filters'][ $hook ][ $priority ][ $index ] );
+
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function has_filter( $hook, $callback = false ) {
+	foreach ( $GLOBALS['preview_filters'][ $hook ] ?? array() as $registered ) {
+		if ( empty( $registered ) ) {
+			continue;
+		}
+
+		if ( false === $callback || in_array( $callback, $registered, true ) ) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 function do_action( ...$args ) {
 	return true;
 }
 
-function apply_filters( $hook, $value ) {
+function apply_filters( $hook, $value, ...$args ) {
+	$by_priority = $GLOBALS['preview_filters'][ $hook ] ?? array();
+
+	ksort( $by_priority );
+
+	foreach ( $by_priority as $callbacks ) {
+		foreach ( $callbacks as $callback ) {
+			$value = $callback( $value, ...$args );
+		}
+	}
+
 	return $value;
 }
 

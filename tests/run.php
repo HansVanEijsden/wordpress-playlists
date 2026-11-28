@@ -127,6 +127,101 @@ test(
 	}
 );
 
+/*
+ * The play flow writes posts, which the renderer never does, so the few post
+ * stubs it needs live here instead of in the preview bootstrap. They record
+ * what the plugin writes so a test can assert on it.
+ */
+$GLOBALS['wppl_test_posts']    = array();
+$GLOBALS['wppl_test_meta']     = array();
+$GLOBALS['wppl_test_excluded'] = array();
+
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $text ) {
+		return trim( preg_replace( '/[\r\n\t ]+/', ' ', (string) $text ) );
+	}
+}
+
+if ( ! function_exists( 'esc_url_raw' ) ) {
+	function esc_url_raw( $url ) {
+		return (string) $url;
+	}
+}
+
+if ( ! function_exists( 'wp_insert_post' ) ) {
+	function wp_insert_post( $postarr, $wp_error = false ) {
+		$GLOBALS['wppl_test_posts'][] = $postarr;
+
+		// What nginx-helper would exclude while this post is being written.
+		$GLOBALS['wppl_test_excluded'] = apply_filters( 'rt_nginx_helper_exclude_post_types', array( 'post' ) );
+
+		return 1000 + count( $GLOBALS['wppl_test_posts'] );
+	}
+}
+
+if ( ! function_exists( 'update_post_meta' ) ) {
+	function update_post_meta( $post_id, $key, $value ) {
+		$GLOBALS['wppl_test_meta'][ $key ] = $value;
+
+		return true;
+	}
+}
+
+echo "Play flow\n";
+
+test(
+	'creating a playlist writes the post under the nginx-helper guard',
+	static function (): void {
+		$logs = (string) ini_set( 'error_log', '/dev/null' );
+
+		try {
+			$station = new WordPressPlaylists\Station(
+				array(
+					'enabled'        => true,
+					'station_name'   => 'Test Station',
+					'rest_namespace' => 'test/v1',
+					'api_endpoint'   => 'https://example.test/wp-json/metadata/v1/current',
+					'api_key'        => 'test-key',
+					'post_author'    => 42,
+				)
+			);
+
+			$manager = new WordPressPlaylists\Playlist_Manager( $station );
+
+			$create = new ReflectionMethod( $manager, 'create_playlist' );
+
+			if ( PHP_VERSION_ID < 80100 ) {
+				// No effect - and deprecated - on 8.1 and later.
+				$create->setAccessible( true );
+			}
+
+			$playlist_id = $create->invoke( $manager, 7, 'Morning Show', null );
+		} finally {
+			ini_set( 'error_log', $logs );
+		}
+
+		assert_same( 1, count( $GLOBALS['wppl_test_posts'] ), 'exactly one post is inserted' );
+
+		$post = $GLOBALS['wppl_test_posts'][0];
+
+		assert_same( 42, $post['post_author'], 'the station post author is written' );
+		assert_same( 'playlist', $post['post_type'] );
+		assert_same( 'publish', $post['post_status'] );
+		assert_same( date_i18n( 'j F Y' ) . ' - Morning Show', $post['post_title'] );
+		assert_same( 1001, $playlist_id );
+
+		assert_same(
+			array( 'post', 'playlist' ),
+			$GLOBALS['wppl_test_excluded'],
+			'nginx-helper must skip the playlist while it is written'
+		);
+		assert_true( ! has_filter( 'rt_nginx_helper_exclude_post_types' ), 'the filter must be removed afterwards' );
+
+		assert_same( 7, $GLOBALS['wppl_test_meta']['playlist_show_id'] );
+		assert_same( array(), $GLOBALS['wppl_test_meta']['playlist'] );
+	}
+);
+
 echo "Palette\n";
 
 test(

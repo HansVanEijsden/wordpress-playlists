@@ -166,14 +166,19 @@ final class Playlist_Manager {
 	private function create_playlist( int $show_id, string $show_name, $avatar_id = null ) {
 		$playlist_title = sprintf( '%s - %s', date_i18n( 'j F Y' ), $show_name );
 
+		// Read everything the write needs before entering the closure: a static
+		// callback has no $this, and touching it there is a fatal error
+		// ("Using $this when not in object context") that kills the request.
+		$post_author = $this->station->post_author();
+
 		$playlist_id = $this->without_nginx_helper_purge(
-			static function () use ( $playlist_title ) {
+			static function () use ( $playlist_title, $post_author ) {
 				return wp_insert_post(
 					array(
 						'post_title'    => $playlist_title,
 						'post_type'     => 'playlist',
 						'post_status'   => 'publish',
-						'post_author'   => $this->station->post_author(),
+						'post_author'   => $post_author,
 						'post_date'     => current_time( 'mysql' ),
 						'post_date_gmt' => current_time( 'mysql', 1 ),
 					),
