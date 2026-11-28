@@ -4,7 +4,7 @@ Tags: radio, playlist, radio-station, rest-api, broadcast
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -95,6 +95,10 @@ No. Featured images are set with existing attachment IDs only (the show avatar i
 No. By default uninstalling only removes the plugin's own settings option. Playlists are only deleted if you explicitly enable "Delete all playlist posts when the plugin is uninstalled" on the settings page - and even then only playlist posts are targeted, nothing else.
 
 == Changelog ==
+
+= 1.2.3 =
+* Fixed: creating a new day's playlist failed with "Using $this when not in object context" and returned HTTP 500 for every track, so a new show's playlist was never created and the now-playing list stopped updating. The nginx-helper guard added in 1.2.2 runs its write in a static closure, which has no `$this`; the post author is now read before the closure.
+* Added a regression test that creates a playlist through the manager and asserts the inserted post, the post author, the meta written and that the nginx-helper exclusion is active only during the write. The preview harness now resolves `add_filter`/`apply_filters` so that guard can be asserted.
 
 = 1.2.2 =
 * A play now purges only the playlist and the artist page. The hub and current month page are purged at most once per five minutes (and immediately when a new playlist starts); the artist index and companion-plugin URLs wait for a rebuild or editorial change. On nginx-helper sites this keeps the homepage, the news/date archives and every artist term on the playlist out of the per-play purge.
