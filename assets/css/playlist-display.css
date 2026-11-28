@@ -396,10 +396,11 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 
 /* ---------------------------------------------------------------- plate ---- */
 
-.wppl-plate :focus-visible {
-	outline-color: #ffffff;
-	box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.4);
-}
+/*
+ * The broadcast plate is a quiet panel, not a second hero: the page title
+ * already names the broadcast. A soft surface and a hairline group the
+ * artwork, programme and broadcast facts without adding another dark field.
+ */
 
 .wppl-plate {
 	display: grid;
@@ -407,9 +408,16 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 	align-items: center;
 	gap: 20px;
 	padding: 20px;
+	border: 1px solid var(--wppl-line);
 	border-radius: var(--wppl-radius);
-	background: var(--wppl-dark);
-	color: var(--wppl-on-dark);
+	background: var(--wppl-surface-2);
+	color: var(--wppl-ink);
+}
+
+.wppl .wppl-plate :focus-visible {
+	outline: 2px solid var(--wppl-accent-ink);
+	outline-offset: 2px;
+	box-shadow: none;
 }
 
 .wppl-plate-art {
@@ -417,7 +425,7 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 	height: 96px;
 	border-radius: 12px;
 	overflow: hidden;
-	background: rgba(255, 255, 255, 0.08);
+	background: var(--wppl-surface-3);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -433,51 +441,32 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 	font-size: 30px;
 	font-weight: 700;
 	letter-spacing: 0.02em;
-	color: var(--wppl-on-dark);
+	color: var(--wppl-ink-muted);
 }
 
 .wppl-plate-body {
 	min-width: 0;
 }
 
-.wppl .wppl-plate-title,
-.wppl .wppl-plate-title a {
-	color: #f4f5f7;
-}
-
-.wppl .wppl-plate-title a,
-.wppl .wppl-plate-link,
-.wppl .wppl-plate-link:visited {
-	color: #f4f5f7 !important;
-}
-
-.wppl .wppl-plate-title a:hover,
-.wppl .wppl-plate-link:hover {
-	color: #ffffff !important;
-}
-
-.wppl .wppl-plate-meta {
-	color: rgba(244, 245, 247, 0.72);
-}
-
-.wppl-plate-title {
+.wppl .wppl-plate-title {
 	font-size: 23px;
 	line-height: 1.18;
 	font-weight: 700;
 	letter-spacing: -0.01em;
-	color: #ffffff;
+	color: var(--wppl-ink);
 }
 
-.wppl-plate-title a {
+.wppl .wppl-plate .wppl-plate-title a,
+.wppl .wppl-plate .wppl-plate-title a:visited {
 	color: inherit;
-	text-decoration: underline;
-	text-decoration-color: transparent;
+	text-decoration: none;
 	text-underline-offset: 3px;
-	transition: text-decoration-color 0.16s var(--wppl-ease);
 }
 
-.wppl-plate-title a:hover {
-	text-decoration-color: rgba(255, 255, 255, 0.6);
+.wppl .wppl-plate .wppl-plate-title a:hover {
+	color: var(--wppl-accent-ink);
+	text-decoration: underline;
+	text-decoration-color: currentColor;
 }
 
 .wppl-plate-meta {
@@ -487,14 +476,14 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 	align-items: baseline;
 	gap: 1px 6px;
 	font-size: 13px;
-	color: var(--wppl-on-dark-soft);
+	color: var(--wppl-ink-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 .wppl-plate-meta > *:not(:last-child)::after {
 	content: "·";
 	padding-left: 6px;
-	color: rgba(244, 245, 247, 0.38);
+	color: var(--wppl-line-strong);
 }
 
 .wppl-plate-meta > * {
@@ -503,42 +492,54 @@ body.wp-theme-generatepress.wppl-artist-surface .wppl-theme-rail .wppl-rail-card
 }
 
 .wppl-plate-meta time {
-	color: var(--wppl-on-dark);
+	color: var(--wppl-ink-soft);
 	font-weight: 600;
 }
 
-.wppl-plate-link {
+/* The host theme colours its article paragraphs; keep the plate's meta quiet
+   on themes that are more specific than the component. */
+.wppl .wppl-plate .wppl-plate-meta {
+	color: var(--wppl-ink-muted);
+}
+
+.wppl .wppl-plate .wppl-plate-meta time {
+	color: var(--wppl-ink-soft);
+}
+
+.wppl .wppl-plate .wppl-plate-link,
+.wppl .wppl-plate .wppl-plate-link:visited {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	margin-top: 10px;
 	font-size: 12px;
 	font-weight: 600;
-	color: #ffffff;
-	text-decoration: underline;
-	text-decoration-color: rgba(255, 255, 255, 0.35);
-	text-underline-offset: 3px;
+	color: var(--wppl-accent-ink);
+	text-decoration: none;
 }
 
-.wppl-plate-link:hover {
-	text-decoration-color: currentColor;
+.wppl .wppl-plate .wppl-plate-link:hover {
+	color: var(--wppl-accent-ink);
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 .wppl-plate-side {
 	align-self: start;
 }
 
-.wppl-today {
+.wppl-plate .wppl-today {
 	display: inline-flex;
 	align-items: center;
 	padding: 4px 9px;
-	border: 1px solid rgba(255, 255, 255, 0.24);
+	border: 1px solid var(--wppl-line-strong);
 	border-radius: var(--wppl-pill);
 	font-size: 10px;
 	font-weight: 700;
 	letter-spacing: 0.09em;
 	text-transform: uppercase;
-	color: var(--wppl-on-dark);
+	color: var(--wppl-ink-muted);
+	background: var(--wppl-surface);
 }
 
 /* ------------------------------------------------------------ hour nav ---- */
@@ -2068,7 +2069,7 @@ a.wppl-pager-step:hover {
 		display: none;
 	}
 
-	.wppl-plate-title {
+	.wppl .wppl-plate-title {
 		font-size: 20px;
 	}
 
@@ -2278,8 +2279,8 @@ a.wppl-pager-step:hover {
 		border: 1px solid #9aa2ad;
 	}
 
-	.wppl-plate-title,
-	.wppl-plate-title a,
+	.wppl .wppl-plate-title,
+	.wppl .wppl-plate .wppl-plate-title a,
 	.wppl-plate-meta,
 	.wppl-plate-meta time,
 	.wppl-plate-kicker {
