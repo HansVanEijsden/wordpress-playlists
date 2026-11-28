@@ -135,7 +135,7 @@ On multisite, pass `--url=https://example.com` (or `--url` of the subsite). Run 
 
 ### Caching
 
-The pages are fully server-rendered and contain no nonce or per-visitor state. New tracks bump a cache version and purge the affected playlist, artist, hub and month URLs through the detected integrations (nginx-helper, WP Rocket, LiteSpeed) plus the `wordpress_playlists_purge_url` action. Verify the site's own full-page cache after deploying; if it uses a different purger, hook that action.
+The pages are fully server-rendered and contain no nonce or per-visitor state. New tracks bump a cache version and purge the pages a play changes: the playlist and the artist page, through the detected integrations (nginx-helper, WP Rocket, LiteSpeed) plus the `wordpress_playlists_purge_url` action. The hub and current month page render the playlist card, so they are purged at most once per five minutes, and immediately when a new playlist starts; the artist index and companion-plugin URLs wait for a rebuild or editorial change, and the homepage's now-playing data is realtime. Verify the site's own full-page cache after deploying; if it uses a different purger, hook that action.
 
 ## REST API
 
@@ -212,9 +212,8 @@ add_filter( 'wordpress_playlists_extra_purge_urls', function ( array $urls ): ar
 } );
 ```
 
-The filter is applied by `Cache::purge_after_play()` and
-`Cache::purge_aggregates()`, so it runs for track writes, rebuilds and
-editorial term saves.
+The filter is applied by `Cache::purge_aggregates()` and by the editorial term
+save, so it runs for rebuilds and editorial changes, never for a single play.
 
 ### Social metadata
 

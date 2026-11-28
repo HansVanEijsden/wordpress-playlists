@@ -18,6 +18,12 @@ final class Cache {
 	/** Option holding the current cache version. */
 	public const VERSION_OPTION = 'wordpress_playlists_cache_version';
 
+	/** Minimum seconds between overview purges during a show. */
+	private const OVERVIEW_PURGE_INTERVAL = 300;
+
+	/** Transient holding the timestamp of the last overview purge. */
+	private const OVERVIEW_PURGE_TRANSIENT = 'wppl_overview_purged_at';
+
 	/**
 	 * Current cache version. Bumped whenever stored derived data changes.
 	 */
@@ -95,14 +101,24 @@ final class Cache {
 	/**
 	 * Purge the pages a newly recorded track affects.
 	 *
-	 * The playlist itself is purged by the site's cache integration when the
-	 * post is touched, but artist, hub and month pages are not derived posts,
-	 * so they are purged explicitly.
+	 * A play changes exactly two public pages: the playlist it was appended to
+	 * and the artist page of the track. Those are always purged.
 	 *
-	 * @param int $playlist_id Playlist post ID.
-	 * @param int $term_id     Artist term ID, when known.
+	 * The hub and month page render the playlist card (end time, track count,
+	 * the day's shows), so they do change during a broadcast. Purging them for
+	 * every track was the bulk of the cache churn, therefore they are purged
+	 * at most once per OVERVIEW_PURGE_INTERVAL - and immediately when a new
+	 * playlist starts, so a new show appears on the hub at once. The
+	 * homepage's now-playing information comes from the metadata hubs in real
+	 * time and is never purged; the artist index and companion-plugin URLs are
+	 * editorial/rebuild content, purged by purge_urls_with_extra() and
+	 * purge_aggregates().
+	 *
+	 * @param int  $playlist_id  Playlist post ID.
+	 * @param int  $term_id      Artist term ID, when known.
+	 * @param bool $new_playlist Whether this play created the playlist.
 	 */
-	public static function purge_after_play( int $playlist_id, int $term_id = 0 ): void {
+	public static function purge_after_play( int $playlist_id, int $term_id = 0, bool $new_playlist = false ): void {
 		if ( ! Context::display_enabled() ) {
 			return;
 		}
@@ -121,19 +137,30 @@ final class Cache {
 			}
 		}
 
-		$hub_url = Context::hub_url();
-		if ( '' !== $hub_url ) {
-			$urls[] = $hub_url;
+		self::purge_urls( $urls );
+
+		$last_purge = (int) get_transient( self::OVERVIEW_PURGE_TRANSIENT );
+		$now        = time();
+
+		if ( ! $new_playlist && $last_purge > 0 && ( $now - $last_purge ) < self::OVERVIEW_PURGE_INTERVAL ) {
+			return;
+		}
+
+		$overview = array();
+
+		// Context::hub_url() falls back to the site home; never purge that for
+		// a play - the now-playing block is updated in real time.
+		if ( Context::hub_page_id() ) {
+			$overview[] = Context::hub_url();
 		}
 
 		$month_url = Context::month_url_for_post( $playlist_id );
 		if ( '' !== $month_url ) {
-			$urls[] = $month_url;
+			$overview[] = $month_url;
 		}
 
-		$urls = array_merge( $urls, self::extra_urls() );
-
-		self::purge_urls( $urls );
+		self::purge_urls( $overview );
+		set_transient( self::OVERVIEW_PURGE_TRANSIENT, $now, self::OVERVIEW_PURGE_INTERVAL );
 	}
 
 	/**

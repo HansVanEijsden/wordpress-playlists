@@ -288,11 +288,12 @@ final class Artist_Index {
 	/**
 	 * Record one appended track.
 	 *
-	 * @param int   $playlist_id Playlist post ID.
-	 * @param array $track       Playlist entry.
-	 * @param array $all_tracks  Full playlist meta after the append.
+	 * @param int   $playlist_id  Playlist post ID.
+	 * @param array $track        Playlist entry.
+	 * @param array $all_tracks   Full playlist meta after the append.
+	 * @param bool  $new_playlist Whether this play created the playlist.
 	 */
-	public static function record_track( int $playlist_id, array $track, array $all_tracks = array() ): void {
+	public static function record_track( int $playlist_id, array $track, array $all_tracks = array(), bool $new_playlist = false ): void {
 		$artist = trim( (string) ( $track['playlist_entry_artist'] ?? '' ) );
 		$title  = trim( (string) ( $track['playlist_entry_song'] ?? '' ) );
 
@@ -371,7 +372,7 @@ final class Artist_Index {
 		 */
 		do_action( 'wordpress_playlists_track_indexed', $playlist_id, $term_id, $track );
 
-		Cache::purge_after_play( $playlist_id, $term_id );
+		Cache::purge_after_play( $playlist_id, $term_id, $new_playlist );
 	}
 
 	/**

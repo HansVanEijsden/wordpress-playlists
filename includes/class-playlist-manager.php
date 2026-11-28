@@ -66,10 +66,13 @@ final class Playlist_Manager {
 			return new \WP_Error( 'no_show', __( 'No current show found at this time.', 'wordpress-playlists' ), array( 'status' => 404 ) );
 		}
 
-		$playlist_id = $this->get_todays_playlist( $show['name'] );
+		$playlist_id  = $this->get_todays_playlist( $show['name'] );
+		$new_playlist = false;
 
 		if ( ! $playlist_id ) {
-			$playlist_id = $this->create_playlist( (int) $show['id'], $show['name'], $show['avatar_id'] );
+			$playlist_id  = $this->create_playlist( (int) $show['id'], $show['name'], $show['avatar_id'] );
+			$new_playlist = true;
+
 			if ( is_wp_error( $playlist_id ) ) {
 				return $playlist_id;
 			}
@@ -77,7 +80,7 @@ final class Playlist_Manager {
 			Logger::log( $this->station->name(), sprintf( 'Created playlist %d for show "%s"', $playlist_id, $show['name'] ) );
 		}
 
-		$added = $this->append_track( $playlist_id, $artist, $title, $album, $duration );
+		$added = $this->append_track( $playlist_id, $artist, $title, $album, $duration, $new_playlist );
 		if ( ! $added ) {
 			return new \WP_Error( 'add_failed', __( 'Could not add the track to the playlist.', 'wordpress-playlists' ), array( 'status' => 500 ) );
 		}
@@ -163,16 +166,20 @@ final class Playlist_Manager {
 	private function create_playlist( int $show_id, string $show_name, $avatar_id = null ) {
 		$playlist_title = sprintf( '%s - %s', date_i18n( 'j F Y' ), $show_name );
 
-		$playlist_id = wp_insert_post(
-			array(
-				'post_title'    => $playlist_title,
-				'post_type'     => 'playlist',
-				'post_status'   => 'publish',
-				'post_author'   => $this->station->post_author(),
-				'post_date'     => current_time( 'mysql' ),
-				'post_date_gmt' => current_time( 'mysql', 1 ),
-			),
-			true
+		$playlist_id = $this->without_nginx_helper_purge(
+			static function () use ( $playlist_title ) {
+				return wp_insert_post(
+					array(
+						'post_title'    => $playlist_title,
+						'post_type'     => 'playlist',
+						'post_status'   => 'publish',
+						'post_author'   => $this->station->post_author(),
+						'post_date'     => current_time( 'mysql' ),
+						'post_date_gmt' => current_time( 'mysql', 1 ),
+					),
+					true
+				);
+			}
 		);
 
 		if ( is_wp_error( $playlist_id ) ) {
@@ -204,7 +211,7 @@ final class Playlist_Manager {
 	/**
 	 * Append a track entry to the playlist's 1-based "playlist" meta array.
 	 */
-	private function append_track( int $playlist_id, string $artist, string $title, string $album, string $duration ): bool {
+	private function append_track( int $playlist_id, string $artist, string $title, string $album, string $duration, bool $new_playlist = false ): bool {
 		$tracks = get_post_meta( $playlist_id, 'playlist', true );
 		if ( ! is_array( $tracks ) ) {
 			$tracks = array();
@@ -231,18 +238,66 @@ final class Playlist_Manager {
 
 		// Update the derived artist index before touching the post, so the
 		// save_post resync sees an index that already includes this track.
-		Artist_Index::record_track( $playlist_id, $tracks[ $new_key ], $tracks );
+		Artist_Index::record_track( $playlist_id, $tracks[ $new_key ], $tracks, $new_playlist );
 
-		// Touch the post so ordering and feeds stay current.
-		wp_update_post(
-			array(
-				'ID'                => $playlist_id,
-				'post_modified'     => current_time( 'mysql' ),
-				'post_modified_gmt' => current_time( 'mysql', 1 ),
-			)
-		);
+		// Touch the post so ordering and feeds stay current. A post save also
+		// makes nginx-helper purge the homepage, every archive and every
+		// artist term attached to this playlist; none of those pages can
+		// change for this play. Exclude the playlist for this update only, so
+		// an editorial save in wp-admin still purges as before.
+		$this->touch_post( $playlist_id );
 
 		return true;
+	}
+
+	/**
+	 * Update the playlist's modified timestamp.
+	 *
+	 * @param int $playlist_id Playlist post ID.
+	 */
+	private function touch_post( int $playlist_id ): void {
+		$this->without_nginx_helper_purge(
+			static function () use ( $playlist_id ): void {
+				wp_update_post(
+					array(
+						'ID'                => $playlist_id,
+						'post_modified'     => current_time( 'mysql' ),
+						'post_modified_gmt' => current_time( 'mysql', 1 ),
+					)
+				);
+			}
+		);
+	}
+
+	/**
+	 * Run a playlist post write without nginx-helper's neighbourhood purge.
+	 *
+	 * nginx-helper purges a playlist's whole neighbourhood on
+	 * transition_post_status: homepage, post type and date archives, author
+	 * and every artist term attached to the post. For a full playlist that is
+	 * dozens of artist pages. Creating a playlist and touching it after a
+	 * track are both part of the play flow, and the only pages a play changes
+	 * are the playlist and the artist; those are purged explicitly by
+	 * Artist_Index::record_track(). Editorial saves outside this flow still
+	 * purge through nginx-helper as before.
+	 *
+	 * @param callable $write Post writer.
+	 * @return mixed Whatever the writer returns.
+	 */
+	private function without_nginx_helper_purge( callable $write ) {
+		$exclude_playlist = static function ( array $post_types ): array {
+			$post_types[] = 'playlist';
+
+			return $post_types;
+		};
+
+		add_filter( 'rt_nginx_helper_exclude_post_types', $exclude_playlist, 99 );
+
+		try {
+			return $write();
+		} finally {
+			remove_filter( 'rt_nginx_helper_exclude_post_types', $exclude_playlist, 99 );
+		}
 	}
 
 	/**
